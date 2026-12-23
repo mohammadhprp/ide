@@ -2,6 +2,10 @@
 
 Keep changes focused on reading, small edits and review. For a larger feature, open an issue first with a concrete workflow and a short example.
 
+## Commit messages
+
+Use `feat(topic): message` for every commit. For example, `feat(search): wrap to the first match`. See [AGENTS.md](AGENTS.md) for the full convention.
+
 ## Local development
 
 Use stable Rust on an Apple silicon Mac. Run `cargo run -- .` to browse the checkout. Before submitting, run `cargo test`, `cargo clippy --all-targets` and `cargo build --release`. Include regression tests for changed behavior. For UI changes include light and dark screenshots and verify keyboard navigation at minimum window size.
@@ -15,5 +19,7 @@ Use stable Rust on an Apple silicon Mac. Run `cargo run -- .` to browse the chec
 Test against a disposable repository. Check quoted CSV fields, Markdown fences, an external write before Save, a missing CLI, and an empty Git diff. Remove personal data from logs and screenshots.
 
 ## Releases
+
+Run `cargo build --release && bash scripts/package.sh` to create `dist/ide.zip` locally.
 
 Maintain the package version in Cargo.toml. After CI passes on main, push a matching stable tag such as `v0.1.0`. The macOS job tests and packages the app. A separate job with release permissions publishes the archive and checksum. Verify the download on a clean Mac before announcing it.
