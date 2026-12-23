@@ -31,6 +31,11 @@ struct Scan {
     repo: Repo,
 }
 
+struct FilePrompt {
+    target: workspace::FileTarget,
+    new_name: Option<TextEdit>,
+}
+
 #[derive(Default)]
 struct Git {
     section: Section,
@@ -171,6 +176,8 @@ enum Panel {
 }
 
 struct State {
+    file_prompt: Option<FilePrompt>,
+    trashing: Option<PathBuf>,
     root: Option<PathBuf>,
     files: Rc<Vec<PathBuf>>,
     images: Option<Rc<rune::ImageCache>>,
@@ -216,6 +223,8 @@ fn file_dialog(title: &str, directory: Option<PathBuf>) -> FileDialogOptions {
 impl State {
     fn empty() -> Self {
         Self {
+            file_prompt: None,
+            trashing: None,
             root: None,
             files: Rc::default(),
             images: None,
@@ -346,6 +355,7 @@ impl State {
     fn update_action(&mut self, tx: &mut Tx) {
         if let Some(update) = &self.ready_update {
             if self.any_dirty()
+                || self.trashing.is_some()
                 || self.pending.is_some()
                 || self.git.as_ref().is_some_and(Git::busy)
             {
@@ -384,6 +394,7 @@ impl State {
 
     /// Adopts a chosen folder. Only call after confirming that unsaved tabs may be discarded.
     fn accept_folder(&mut self, root: PathBuf) {
+        self.file_prompt = None;
         let root = root.canonicalize().unwrap_or(root);
         if self.root.as_ref() != Some(&root) {
             self.tabs.clear();
@@ -408,6 +419,141 @@ impl State {
             Some(root) => workspace::tree(&self.files, root, "", &self.expanded),
             None => Vec::new(),
         };
+    }
+
+    fn prompt_file(&mut self, path: PathBuf, rename: bool, tx: &mut Tx) {
+        if self.trashing.is_some() {
+            self.notice = "Wait for the move to Trash to finish".into();
+            return;
+        }
+        let target = match workspace::FileTarget::new(path) {
+            Ok(target) => target,
+            Err(error) => {
+                self.notice = error.to_string();
+                return;
+            }
+        };
+        let new_name = rename.then(|| {
+            let mut edit = TextEdit::new(
+                target
+                    .path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+            let stem = target
+                .path
+                .file_stem()
+                .unwrap_or_default()
+                .to_string_lossy();
+            edit.set_selection(0, stem.len());
+            edit
+        });
+        self.notice.clear();
+        self.file_prompt = Some(FilePrompt { target, new_name });
+        tx.focus(
+            if rename {
+                "rename-input"
+            } else {
+                "cancel-file"
+            },
+            false,
+        );
+    }
+
+    fn rename_file(&mut self, target: &workspace::FileTarget, name: &str) -> std::io::Result<()> {
+        let dest = target.destination(name)?;
+        let kind = FileKind::for_path(&dest);
+        if dest != target.path && self.tabs.iter().any(|tab| tab.path == dest) {
+            return Err(std::io::Error::other("Another tab already uses this name"));
+        }
+        let open = self.tabs.iter_mut().find(|tab| tab.path == target.path);
+        if let Some(tab) = &open
+            && tab.dirty()
+            && kind == FileKind::Image
+        {
+            return Err(std::io::Error::other(
+                "Save edits before changing to an image extension",
+            ));
+        }
+        let dest = target.rename(name)?;
+        if let Some(tab) = open {
+            if (tab.kind == FileKind::Image) != (kind == FileKind::Image) {
+                self.close_clean_file(&target.path);
+            } else {
+                tab.path = dest;
+                tab.kind = kind;
+                tab.preview = kind.is_image() || (tab.preview && kind.can_toggle_preview());
+                if let Some(cache) = &self.images {
+                    tab.load_image(cache);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn close_clean_file(&mut self, path: &Path) {
+        if let Some(index) = self
+            .tabs
+            .iter()
+            .position(|tab| tab.path == path && !tab.dirty())
+        {
+            self.remove_tab(index);
+        }
+    }
+
+    fn refresh_files(&mut self, tx: &mut Tx) {
+        if let Some(section) = self.git.as_ref().map(|git| git.section) {
+            self.load_section(section, tx);
+        }
+        if self.root.is_some() {
+            self.refresh(tx);
+        }
+    }
+
+    fn confirm_file(&mut self, tx: &mut Tx) {
+        let Some(prompt) = self.file_prompt.take() else {
+            return;
+        };
+        if let Some(name) = &prompt.new_name {
+            match self.rename_file(&prompt.target, &name.text) {
+                Ok(()) => self.refresh_files(tx),
+                Err(error) => {
+                    self.notice = error.to_string();
+                    self.file_prompt = Some(prompt);
+                    tx.focus("rename-input", false);
+                }
+            }
+            return;
+        }
+        if self
+            .tabs
+            .iter()
+            .any(|tab| tab.path == prompt.target.path && tab.dirty())
+        {
+            self.notice = "Save or discard this file’s edits before moving it to Trash".into();
+            return;
+        }
+        if let Err(error) = prompt.target.check() {
+            self.notice = error.to_string();
+            return;
+        }
+        let path = prompt.target.path;
+        self.trashing = Some(path.clone());
+        if let Err(error) = tx.trash_paths([path.clone()], move |s: &mut State, result, tx| {
+            s.trashing = None;
+            match result {
+                Ok(()) => {
+                    s.close_clean_file(&path);
+                    s.refresh_files(tx);
+                }
+                Err(error) => s.notice = error.to_string(),
+            }
+        }) {
+            self.trashing = None;
+            self.notice = error.to_string();
+        }
     }
 
     fn open_file(&mut self, path: PathBuf) {
@@ -976,6 +1122,29 @@ mod tests {
 
     fn state() -> State {
         State::empty()
+    }
+
+    #[test]
+    fn rename_preserves_changes_and_save_uses_new_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = dir.path().canonicalize().unwrap().join("original.txt");
+        std::fs::write(&old, "draft").unwrap();
+        let mut s = state();
+        s.open_file(old.clone());
+        s.tabs[0].code.insert("new ");
+        let target = workspace::FileTarget::new(old.clone()).unwrap();
+        s.rename_file(&target, "renamed.md").unwrap();
+        let new = old.with_file_name("renamed.md");
+        assert_eq!(s.tabs[0].path, new);
+        assert!(s.tabs[0].kind == FileKind::Markdown);
+        assert!(s.tabs[0].dirty());
+        s.close_clean_file(&new);
+        assert_eq!(s.tabs.len(), 1);
+        s.save();
+        assert_eq!(std::fs::read_to_string(&new).unwrap(), "new draft");
+        assert!(!old.exists());
+        s.close_clean_file(&new);
+        assert!(s.tabs.is_empty());
     }
 
     #[test]

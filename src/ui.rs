@@ -530,9 +530,16 @@ fn file_menu(element: El, path: &Path, directory: bool) -> El {
             }
             menu = menu.item(PopupItem::new("close", "Close Tab"));
         }
+        if !directory {
+            menu = menu
+                .separator()
+                .item(PopupItem::new("rename", "Rename…"))
+                .item(PopupItem::new("trash", "Move to Trash…"));
+        }
         let path = path.clone();
         tx.popup_menu(menu, press, move |s: &mut State, picked, tx| match picked {
             Some("toggle") => s.toggle_dir(path.clone()),
+            Some("rename" | "trash") => s.prompt_file(path.clone(), picked == Some("rename"), tx),
             Some("open") => s.open_file(path.clone()),
             Some("preview") => {
                 s.open_file(path.clone());
@@ -742,6 +749,53 @@ fn tree_view(s: &State, t: &Theme) -> El {
     list
 }
 
+fn file_prompt(s: &State, prompt: &crate::FilePrompt, t: &Theme) -> El {
+    let path = display_path(s, &prompt.target.path);
+    let cancel = |s: &mut State, _: &mut Tx| {
+        s.file_prompt = None;
+        s.notice.clear();
+    };
+    let mut bar = row()
+        .key("file-prompt")
+        .items_center()
+        .h(48.)
+        .px(12.)
+        .gap(8.)
+        .fill(t.side)
+        .on_escape(cancel);
+    let confirm = if let Some(name) = &prompt.new_name {
+        let input = text_input(name, TextStyle::new(13., 400.))
+            .key("rename-input")
+            .label("New filename")
+            .single_line()
+            .color(t.ink)
+            .caret(t.cursor, t.selection)
+            .h(28.)
+            .px(8.)
+            .radius(6.)
+            .fill(t.field)
+            .border(1., t.border)
+            .grow(1.)
+            .min_w(0.)
+            .on_edit_opt(|s: &mut State| s.file_prompt.as_mut()?.new_name.as_mut())
+            .on_submit(State::confirm_file);
+        bar = bar
+            .child(t.label("Rename", 13., 500.).help(path))
+            .child(input);
+        t.primary("confirm-file", "Rename")
+    } else {
+        bar = bar.child(
+            t.label(&format!("Move “{path}” to Trash?"), 13., 500.)
+                .grow(1.)
+                .min_w(0.)
+                .help(path),
+        );
+        t.primary("confirm-file", "Move to Trash").fill(t.danger)
+    };
+    bar.child(t.secondary("cancel-file", "Cancel").on_press(cancel))
+        .child(confirm.on_press(State::confirm_file))
+}
+
 fn main_panel(s: &State, t: &Theme, inset: f32) -> El {
     let mut main = col()
         .key("document")
@@ -750,6 +804,9 @@ fn main_panel(s: &State, t: &Theme, inset: f32) -> El {
         .h_full()
         .fill(t.bg)
         .child(tab_strip(s, t, inset));
+    if let Some(prompt) = &s.file_prompt {
+        main = main.child(file_prompt(s, prompt, t));
+    }
     if let Panel::Skim {
         group,
         position,
@@ -1309,7 +1366,7 @@ fn content(s: &State, t: &Theme) -> El {
         &tab.code,
         &tab.name(),
         lang,
-        matches!(s.panel, Panel::Skim { .. }),
+        matches!(s.panel, Panel::Skim { .. }) || s.trashing.as_ref() == Some(&tab.path),
         &[],
     )
 }
