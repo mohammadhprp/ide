@@ -9,27 +9,27 @@ fi
 mkdir -p dist
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-contents="$work/Idea.app/Contents"
-icons="$work/Idea.iconset"
+contents="$work/ide.app/Contents"
+icons="$work/ide.iconset"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$icons"
-install -m 755 target/release/idea "$contents/MacOS/Idea"
+install -m 755 target/release/ide "$contents/MacOS/ide"
 for size in 16 32 128 256 512; do
   for scale in 1 2; do
     suffix=""
     if [[ $scale == 2 ]]; then suffix="@2x"; fi
     pixels=$((size * scale))
-    sips -z "$pixels" "$pixels" assets/Idea.png --out "$icons/icon_${size}x${size}${suffix}.png" >/dev/null
+    sips -z "$pixels" "$pixels" assets/ide.png --out "$icons/icon_${size}x${size}${suffix}.png" >/dev/null
   done
 done
-iconutil -c icns "$icons" -o "$contents/Resources/Idea.icns"
+iconutil -c icns "$icons" -o "$contents/Resources/ide.icns"
 cat > "$contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Idea</string>
-  <key>CFBundleIdentifier</key><string>com.github.mohammadhprp.idea</string>
-  <key>CFBundleExecutable</key><string>Idea</string>
-  <key>CFBundleIconFile</key><string>Idea.icns</string>
+  <key>CFBundleName</key><string>ide</string>
+  <key>CFBundleIdentifier</key><string>com.github.mohammadhprp.ide</string>
+  <key>CFBundleExecutable</key><string>ide</string>
+  <key>CFBundleIconFile</key><string>ide.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>$version</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
@@ -37,10 +37,10 @@ cat > "$contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 plutil -lint "$contents/Info.plist"
-codesign --force --sign - "$work/Idea.app"
-codesign --verify --strict "$work/Idea.app"
-ditto -c -k --keepParent "$work/Idea.app" dist/Idea.zip
+codesign --force --sign - "$work/ide.app"
+codesign --verify --strict "$work/ide.app"
+ditto -c -k --keepParent "$work/ide.app" dist/ide.zip
 cd dist
-unzip -tq Idea.zip
-shasum -a 256 Idea.zip > Idea.zip.sha256
-shasum -a 256 -c Idea.zip.sha256
+unzip -tq ide.zip
+shasum -a 256 ide.zip > ide.zip.sha256
+shasum -a 256 -c ide.zip.sha256

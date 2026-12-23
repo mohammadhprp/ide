@@ -1,4 +1,4 @@
-# Contributing to Idea
+# Contributing to ide
 
 Keep changes focused on reading, small edits and review. For a larger feature, open an issue first with a concrete workflow and a short example.
 

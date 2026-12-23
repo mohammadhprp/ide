@@ -1,4 +1,4 @@
-name: Idea
+name: ide
 on:
   push:
     branches: [main]
@@ -24,11 +24,11 @@ jobs:
       - run: bash scripts/package.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Idea-macOS
+          name: ide-macOS
           if-no-files-found: error
           path: |
-            dist/Idea.zip
-            dist/Idea.zip.sha256
+            dist/ide.zip
+            dist/ide.zip.sha256
             Cargo.lock
 
   release:
@@ -40,11 +40,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Idea-macOS
+          name: ide-macOS
       - name: Publish tested archive
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          shasum -a 256 -c Idea.zip.sha256
-          gh release create "$GITHUB_REF_NAME" Idea.zip Idea.zip.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          shasum -a 256 -c ide.zip.sha256
+          gh release create "$GITHUB_REF_NAME" ide.zip ide.zip.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

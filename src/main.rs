@@ -60,7 +60,7 @@ impl State {
             update_status: String::new(),
             limit: 150,
         };
-        if std::env::var_os("IDEA_NO_UPDATE").is_none() {
+        if std::env::var_os("IDE_NO_UPDATE").is_none() {
             state.updates = Some(spawn(update::check));
         }
         if let Some(path) = std::env::args_os().nth(1).and_then(|p| PathBuf::from(p).canonicalize().ok()) {
@@ -123,7 +123,7 @@ impl State {
         }
         self.pending = Some(spawn(|| {
             let chosen = tools::run(std::path::Path::new("/"), "/usr/bin/osascript",
-                &["-e", "POSIX path of (choose folder with prompt \"Open a folder in Idea\")"])?;
+                &["-e", "POSIX path of (choose folder with prompt \"Open a folder in ide\")"])?;
             let root = PathBuf::from(chosen.trim_end_matches('\n'));
             let files = workspace::index(&root);
             Ok(Loaded::Folder(root, files))
@@ -206,7 +206,7 @@ impl State {
     fn leave(&mut self, _: &mut Tx) {
         if self.dirty() {
             let Some(home) = std::env::var_os("HOME") else { return };
-            let dir = PathBuf::from(home).join("Library/Application Support/Idea/Recovery");
+            let dir = PathBuf::from(home).join("Library/Application Support/ide/Recovery");
             if std::fs::create_dir_all(&dir).is_ok() {
                 use std::io::Write;
                 if let Ok(mut f) = tempfile::Builder::new().prefix("edit-").tempfile_in(dir) {
@@ -223,7 +223,7 @@ fn main() {
         min_size: Some((860., 480.)),
         families: ("system-ui", "ui-monospace"),
         poll: Some(State::poll),
-        ..AppSpec::new("Idea", (1180., 760.), State::new, ui::view)
+        ..AppSpec::new("ide", (1180., 760.), State::new, ui::view)
     };
     let mut app = rune::App::new(spec)
         .titlebar(Titlebar::new(52.))

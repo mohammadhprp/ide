@@ -83,7 +83,7 @@ impl Theme {
             }
         }
         let count = format!("{} files", s.files.len());
-        let project = s.root.as_ref().and_then(|p| p.file_name()).and_then(|p| p.to_str()).unwrap_or("Idea");
+        let project = s.root.as_ref().and_then(|p| p.file_name()).and_then(|p| p.to_str()).unwrap_or("ide");
         col().w(248.).h_full().fill(self.side).px(10.).gap(8.)
             .child(title)
             .child(self.field("search", "Search files and paths", &s.search, |s| &mut s.search))
@@ -94,7 +94,7 @@ impl Theme {
     }
 
     fn toolbar(&self, s: &State, ext: &str) -> El {
-        let name = s.path.as_ref().and_then(|p| p.file_name()).and_then(|p| p.to_str()).unwrap_or("Idea");
+        let name = s.path.as_ref().and_then(|p| p.file_name()).and_then(|p| p.to_str()).unwrap_or("ide");
         let title = s.report.as_ref().map(|r| r.0.as_str()).unwrap_or(name);
         let mut bar = row().h(52.).items_center().window_drag().px(16.).gap(5.)
             .child(self.label(title, 15., 600.).grow(1.).min_w(0.));
@@ -160,7 +160,7 @@ impl Theme {
         }
         let Some(path) = &s.path else {
             return col().grow(1.).center().gap(12.)
-                .child(self.label("Idea", 30., 650.).color(self.accent))
+                .child(self.label("ide", 30., 650.).color(self.accent))
                 .child(self.label("Open a folder with ⌘O, then find a file with ⌘P.", 14., 400.).color(self.muted))
                 .child(self.button("start", "Open folder…", true).on_press(State::choose));
         };

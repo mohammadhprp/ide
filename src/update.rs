@@ -4,7 +4,7 @@ use semver::Version;
 use std::fs;
 use std::path::Path;
 
-const REPO: &str = "mohammadhprp/idea";
+const REPO: &str = "mohammadhprp/ide";
 
 fn newer(tag: &str) -> Option<Version> {
     let v = Version::parse(tag.strip_prefix('v')?).ok()?;
@@ -32,18 +32,18 @@ pub fn check() -> Result<String, String> {
     let Some(version) = newer(tag) else {
         return Ok("No newer stable release".into());
     };
-    let name = format!("Idea-{version}.zip");
+    let name = format!("ide-{version}.zip");
     let dest = downloads.join(&name);
     if dest.exists() {
         return Ok(format!("{name} already in Downloads"));
     }
     let base = format!("https://github.com/{REPO}/releases/download/{tag}");
-    let archive = temp.path().join("Idea.zip");
-    let checksum = temp.path().join("Idea.zip.sha256");
-    fetch(&format!("{base}/Idea.zip.sha256"), &checksum)?;
-    fetch(&format!("{base}/Idea.zip"), &archive)?;
+    let archive = temp.path().join("ide.zip");
+    let checksum = temp.path().join("ide.zip.sha256");
+    fetch(&format!("{base}/ide.zip.sha256"), &checksum)?;
+    fetch(&format!("{base}/ide.zip"), &archive)?;
     let expected = fs::read_to_string(checksum).map_err(|e| e.to_string())?;
-    let actual = run(temp.path(), "/usr/bin/shasum", &["-a", "256", "Idea.zip"])?;
+    let actual = run(temp.path(), "/usr/bin/shasum", &["-a", "256", "ide.zip"])?;
     if actual.split_whitespace().next() != expected.split_whitespace().next() {
         return Err("Update checksum mismatch".into());
     }
