@@ -12,6 +12,8 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "22b484a2f18bfcabee831
 rune-kit = { git = "https://github.com/anomalyco/rune", rev = "22b484a2f18bfcabee83166f44f3e084381db019", default-features = false, features = ["syntax", "code-editor", "markdown"] }
 csv = "1"
 ignore = "0.4"
+percent-encoding = "2"
+rustix = { version = "1.1", features = ["fs"] }
 semver = "1"
 tempfile = "3"
 serde_json = "1"
