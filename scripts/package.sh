@@ -12,6 +12,7 @@ trap 'rm -rf "$work"' EXIT
 contents="$work/ide.app/Contents"
 icons="$work/ide.iconset"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$icons"
+install -m 644 assets/fonts/OFL.txt "$contents/Resources/OpenMono-LICENSE.txt"
 install -m 755 target/release/ide "$contents/MacOS/ide"
 xcrun clang -Wall -Wextra -Werror -Os scripts/swap.c -o "$contents/MacOS/ide-update"
 codesign --force --sign - "$contents/MacOS/ide-update"
