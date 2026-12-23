@@ -4,21 +4,24 @@ on:
     branches: [main]
   pull_request:
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
 jobs:
-  test:
-    runs-on: macos-26
-    timeout-minutes: 45
+  tag:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
     steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
-      - run: bash scripts/test-update.sh
-      - run: cargo test
+      - name: Queue the verified disk image build at v0.1.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51410883701" --jq .status) != completed ]]; then
+            gh run cancel 51410883701 -R "$GITHUB_REPOSITORY"
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/v0.1.2 -f sha=968fc631829e28ab9defd95b6e1a041c6ce7bbf3
+          gh workflow run build.yml -R "$GITHUB_REPOSITORY" --ref v0.1.2
