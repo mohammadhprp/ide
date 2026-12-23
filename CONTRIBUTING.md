@@ -22,7 +22,7 @@ Test against a disposable repository. Check quoted CSV fields, Markdown fences, 
 
 Run `cargo build --release && bash scripts/package.sh` to create `dist/ide.dmg` and `dist/ide.zip` locally.
 
-Maintain the package version in Cargo.toml. After CI passes on main, push a matching stable tag such as `v0.1.0`. The macOS job tests and packages the app. A separate job with release permissions publishes the disk image, the updater archive, and their checksums. Verify the download on a clean Mac before announcing it.
+Run the local checks above, push the release commit to `main`, then push a stable tag matching the version in Cargo.toml, such as `v0.2.0`. Only version tags trigger the release workflow. The macOS job tests and packages the app. A separate job with release permissions publishes the disk image, the updater archive, and their checksums. Verify the download on a clean Mac before announcing it.
 
 ## Testing updates
 
