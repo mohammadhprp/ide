@@ -3,6 +3,8 @@ name = "idea"
 version = "0.1.0"
 edition = "2024"
 publish = false
+license = "MIT"
+repository = "https://github.com/mohammadhprp/idea"
 
 [dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "22b484a2f18bfcabee83166f44f3e084381db019", features = ["native-file-dialog"] }
