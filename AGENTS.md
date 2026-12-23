@@ -16,7 +16,7 @@ Keep each commit focused. Check the staged diff and the commit subject before pu
 
 ## Project scope
 
-Keep ide a lightweight native macOS code viewer and quick editor. Use lowercase `ide` for the app name. Preserve the black braces on white icon and the compact Rune interface.
+Keep ide a lightweight native macOS code viewer and quick editor. Use lowercase `ide` for the app name. Preserve the black slashes on a white notepad with a yellow header and the compact Rune interface.
 
 | Area | File |
 | --- | --- |

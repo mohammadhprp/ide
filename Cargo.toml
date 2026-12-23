@@ -1,6 +1,6 @@
 [package]
 name = "ide"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 publish = false
 description = "A native macOS code viewer for quick edits, Git reviews, and Markdown and CSV previews."
