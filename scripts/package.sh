@@ -13,6 +13,8 @@ contents="$work/ide.app/Contents"
 icons="$work/ide.iconset"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$icons"
 install -m 755 target/release/ide "$contents/MacOS/ide"
+xcrun clang -Wall -Wextra -Werror -Os scripts/swap.c -o "$contents/MacOS/ide-update"
+codesign --force --sign - "$contents/MacOS/ide-update"
 for size in 16 32 128 256 512; do
   for scale in 1 2; do
     suffix=""

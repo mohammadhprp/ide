@@ -23,3 +23,9 @@ Test against a disposable repository. Check quoted CSV fields, Markdown fences, 
 Run `cargo build --release && bash scripts/package.sh` to create `dist/ide.zip` locally.
 
 Maintain the package version in Cargo.toml. After CI passes on main, push a matching stable tag such as `v0.1.0`. The macOS job tests and packages the app. A separate job with release permissions publishes the archive and checksum. Verify the download on a clean Mac before announcing it.
+
+## Testing updates
+
+Run `bash scripts/test-update.sh` to exercise the installer with disposable folders. On macOS, test a packaged build against a newer tagged release. Verify that unsaved edits block installation, saving enables a restart, and the same file reopens. Run from a writable folder and use a test account or a disposable Mac.
+
+Keep the release assets named `ide.zip` and `ide.zip.sha256`. The app also requires GitHub's SHA-256 digest for the archive. The helper in `scripts/swap.c` exchanges the two bundles atomically on macOS.

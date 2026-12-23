@@ -77,11 +77,13 @@ Choose **PR** or **MR**, enter the request number in **ID**, then select **View 
 </details>
 
 <details>
-<summary>Automatic downloads and manual installation</summary>
+<summary>Check for updates and install in the app</summary>
 
-At launch, ide checks GitHub Releases for a newer stable version. It verifies the archive against the published SHA-256 checksum and saves it as `~/Downloads/ide-VERSION.zip`. You choose when to install it.
+Launch the packaged **ide.app** from a writable location such as `~/Applications`. It checks GitHub Releases at startup and downloads a newer stable build in the background. Choose **Check for Updates…** to check again at any time.
 
-Set `IDE_NO_UPDATE=1` when launching from a shell to skip the check.
+When the update is ready, save your work and choose **Install & Relaunch**. ide replaces its app bundle and reopens the current file or folder. You do not need to unzip or move the update yourself.
+
+Private releases require an authenticated GitHub CLI with repository access. Set `IDE_NO_UPDATE=1` to skip startup checks. Builds launched through Cargo cannot replace themselves.
 
 </details>
 

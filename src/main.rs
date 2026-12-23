@@ -27,7 +27,8 @@ struct State {
     preview: bool,
     report: Option<(String, TextEdit)>,
     pending: Option<Receiver<Result<Loaded, String>>>,
-    updates: Option<Receiver<Result<String, String>>>,
+    updates: Option<Receiver<Result<Option<update::Ready>, String>>>,
+    ready_update: Option<update::Ready>,
     notice: String,
     update_status: String,
     limit: usize,
@@ -56,12 +57,13 @@ impl State {
             report: None,
             pending: None,
             updates: None,
+            ready_update: None,
             notice: String::new(),
             update_status: String::new(),
             limit: 150,
         };
         if std::env::var_os("IDE_NO_UPDATE").is_none() {
-            state.updates = Some(spawn(update::check));
+            state.check_updates();
         }
         if let Some(path) = std::env::args_os().nth(1).and_then(|p| PathBuf::from(p).canonicalize().ok()) {
             let root = if path.is_file() {
@@ -74,6 +76,28 @@ impl State {
             state.pending = Some(spawn(move || Ok(Loaded::Folder(root.clone(), workspace::index(&root)))));
         }
         state
+    }
+
+    fn check_updates(&mut self) {
+        if self.updates.is_none() && self.ready_update.is_none() {
+            self.update_status = "Checking for updates…".into();
+            self.updates = Some(spawn(update::check));
+        }
+    }
+
+    fn update_action(&mut self, tx: &mut Tx) {
+        if let Some(update) = &self.ready_update {
+            if self.dirty() || self.pending.is_some() {
+                self.notice = "Finish pending work and save edits before restarting".into();
+                return;
+            }
+            if let Err(e) = update.install(self.path.as_deref().or(self.root.as_deref())) {
+                self.notice = e;
+            }
+        } else {
+            self.check_updates();
+            tx.wake_at(tx.clock() + 0.1);
+        }
     }
 
     fn dirty(&self) -> bool {
@@ -174,7 +198,15 @@ impl State {
         }
         if let Some(result) = self.updates.as_ref().and_then(|r| r.try_recv().ok()) {
             self.updates = None;
-            self.update_status = result.unwrap_or_else(|_| "Update check unavailable".into());
+            self.update_status = match result {
+                Ok(Some(update)) => {
+                    let status = format!("v{} ready", update.version);
+                    self.ready_update = Some(update);
+                    status
+                }
+                Ok(None) => "Up to date".into(),
+                Err(error) => error,
+            };
             changed = true;
         }
         if self.pending.is_some() || self.updates.is_some() {
@@ -229,6 +261,13 @@ fn main() {
         .titlebar(Titlebar::new(52.))
         .on_close(State::leave)
         .on_quit(State::leave);
+    app = app.menu_item(MenuItem::new("Check for Updates…", |s: &mut State, tx: &mut Tx| {
+        if s.ready_update.is_some() {
+            s.notice = "Update downloaded. Choose Install & Relaunch below.".into();
+        } else {
+            s.update_action(tx);
+        }
+    }));
     for (title, key, id) in [
         ("Open Folder…", "cmd+o", "open"),
         ("Save", "cmd+s", "save"),

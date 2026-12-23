@@ -216,7 +216,12 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     body = body.child(t.content(s, &Kit::neutral(dark), &ext))
         .child(row().h(30.).px(14.).items_center().gap(10.).fill(t.side)
             .child(t.label(status, 12., 500.).color(t.muted).grow(1.).min_w(0.))
-            .child(t.label(&s.update_status, 12., 400.).color(t.muted)));
+            .child(t.label(&s.update_status, 12., 400.).color(t.muted).max_w(300.))
+            .children(s.updates.is_none().then(|| {
+                let ready = s.ready_update.is_some();
+                let label = if ready { "Install & Relaunch" } else { "Check for Updates" };
+                t.button("update", label, ready).on_press(State::update_action)
+            })));
     row().w_full().h_full().fill(t.paper)
         .child(t.sidebar(s, cx.titlebar_inset()))
         .child(el().w(1.).h_full().fill(t.field))

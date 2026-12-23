@@ -32,7 +32,7 @@ Keep ide a lightweight native macOS code viewer and quick editor. Use lowercase 
 - Keep disk scans and network calls off the UI thread.
 - Preserve unsaved edits and check for external changes before replacing a file.
 - Keep review commands read-only. Pass arguments directly to the CLI and leave authentication to the installed tools.
-- Verify update checksums before publishing downloads to the user's Downloads folder. Keep installation manual.
+- Verify the release digest, checksum, and app bundle before offering Install & Relaunch. Never restart with unsaved edits. Preserve rollback on launch failure.
 - Update the README when changing shortcuts, supported formats, limits, or installation steps.
 
 ## Verification

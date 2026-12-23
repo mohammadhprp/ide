@@ -3,6 +3,7 @@ name = "ide"
 version = "0.1.0"
 edition = "2024"
 publish = false
+description = "A native macOS code viewer for quick edits, Git reviews, and Markdown and CSV previews."
 license = "MIT"
 repository = "https://github.com/mohammadhprp/ide"
 
