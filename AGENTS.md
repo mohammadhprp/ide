@@ -35,6 +35,10 @@ Keep ide a lightweight native macOS code viewer and quick editor. Use lowercase 
 - Verify the release digest, checksum, and app bundle before offering Install & Relaunch. Never restart with unsaved edits. Preserve rollback on launch failure.
 - Update the README when changing shortcuts, supported formats, limits, or installation steps.
 
+## Releases
+
+Publish only from a stable version tag matching Cargo.toml, such as `v0.1.1`. Never create a release branch. The tag workflow builds and attaches `ide.zip` and `ide.zip.sha256` to the GitHub release.
+
 ## Verification
 
 Run the following on an Apple silicon Mac with stable Rust and Xcode Command Line Tools.
