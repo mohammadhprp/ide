@@ -4,6 +4,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -18,29 +22,3 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - run: bash scripts/test-update.sh
       - run: cargo test
-  prepare-tag:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: write
-    steps:
-      - name: Retire obsolete branch runs and queue v0.1.1 at its tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          for run in 51408920377 51410109505; do
-            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .status)
-            if [[ "$state" != completed ]]; then
-              gh run cancel "$run" -R "$GITHUB_REPOSITORY"
-            fi
-          done
-          for entry in v0.1.0:2f2befa23d89983fc863ea6f24b191415f4a8b40 v0.1.1:fcb3aa6e6838854438510dfb780ef243e97840b5; do
-            ref="repos/$GITHUB_REPOSITORY/git/refs/heads/release/${entry%:*}"
-            head=$(gh api "$ref" --jq .object.sha)
-            [[ "$head" == "${entry#*:}" ]]
-            gh api -X DELETE "$ref"
-          done
-          gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/tags/v0.1.1 -f sha="$GITHUB_SHA"
-          gh workflow run build.yml -R "$GITHUB_REPOSITORY" --ref v0.1.1
