@@ -37,7 +37,7 @@ Keep ide a lightweight native macOS code viewer and quick editor. Use lowercase 
 
 ## Releases
 
-Publish only from a stable version tag matching Cargo.toml, such as `v0.1.1`. Never create a release branch. The tag workflow builds and attaches `ide.zip` and `ide.zip.sha256` to the GitHub release.
+Publish only from a stable version tag matching Cargo.toml, such as `v0.1.1`. Never create a release branch. The tag workflow builds and attaches `ide.dmg` for installation, `ide.zip` for updates, and both SHA-256 checksums to the GitHub release.
 
 ## Verification
 

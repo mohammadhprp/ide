@@ -42,7 +42,25 @@ plutil -lint "$contents/Info.plist"
 codesign --force --sign - "$work/ide.app"
 codesign --verify --strict "$work/ide.app"
 ditto -c -k --keepParent "$work/ide.app" dist/ide.zip
+# Build the drag-to-install image from exactly the signed app in the updater ZIP.
+mkdir "$work/image"
+ditto "$work/ide.app" "$work/image/ide.app"
+ln -s /Applications "$work/image/Applications"
+hdiutil create -ov -volname ide -fs HFS+ -format UDZO -srcfolder "$work/image" dist/ide.dmg
+hdiutil verify dist/ide.dmg
+mount="$work/mount"
+mkdir "$mount"
+hdiutil attach -readonly -nobrowse -mountpoint "$mount" dist/ide.dmg
+trap 'hdiutil detach "$mount" || true; rm -rf "$work"' EXIT
+test -x "$mount/ide.app/Contents/MacOS/ide"
+test "$(readlink "$mount/Applications")" = /Applications
+codesign --verify --deep --strict "$mount/ide.app"
+hdiutil detach "$mount"
+trap 'rm -rf "$work"' EXIT
+
 cd dist
+shasum -a 256 ide.dmg > ide.dmg.sha256
+shasum -a 256 -c ide.dmg.sha256
 unzip -tq ide.zip
 shasum -a 256 ide.zip > ide.zip.sha256
 shasum -a 256 -c ide.zip.sha256

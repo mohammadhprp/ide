@@ -27,15 +27,13 @@ cargo run --release -- .
 
 Replace `.` with a file or folder path to open another project.
 
-### Download a tagged build
+### Install the macOS app
 
-When a build is available, download **ide.zip** and **ide.zip.sha256** from [Releases](https://github.com/mohammadhprp/ide/releases). In the download folder, verify the archive.
+1. Download [ide.dmg](https://github.com/mohammadhprp/ide/releases/latest/download/ide.dmg) from [Releases](https://github.com/mohammadhprp/ide/releases).
+2. Open the disk image and drag **ide.app** to **Applications**.
+3. Eject the disk image and launch **ide** from Applications.
 
-```sh
-shasum -a 256 -c ide.zip.sha256
-```
-
-If the result is `ide.zip: OK`, unzip the archive and move **ide.app** to Applications. Builds are ad hoc signed. macOS may block them until Developer ID signing and notarization are available.
+To verify the image, download `ide.dmg.sha256` alongside it and run `shasum -a 256 -c ide.dmg.sha256`. Test builds are ad hoc signed and macOS may block them until notarization is available. The ZIP asset is for in-app updates.
 
 ## Keyboard shortcuts
 
