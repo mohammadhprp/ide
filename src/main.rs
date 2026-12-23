@@ -268,19 +268,16 @@ fn main() {
             s.update_action(tx);
         }
     }));
-    for (title, key, id) in [
-        ("Open Folder…", "cmd+o", "open"),
-        ("Save", "cmd+s", "save"),
-        ("Find…", "cmd+f", "find"),
-        ("Find Next", "cmd+g", "next"),
-        ("Quick Open…", "cmd+p", "search"),
-    ] {
-        let item = MenuItem::new(title, move |s: &mut State, tx: &mut Tx| match id {
-            "open" => s.choose(tx),
-            "save" => s.save(),
-            "next" => s.next(tx),
-            _ => { tx.focus(id, true); }
-        }).id(id).menu("File");
+    type Action = fn(&mut State, &mut Tx);
+    let commands: [(&str, &str, &str, Action); 5] = [
+        ("Open Folder…", "cmd+o", "open", State::choose),
+        ("Save", "cmd+s", "save", |s, _| s.save()),
+        ("Find…", "cmd+f", "find", |_, tx| { tx.focus("find", true); }),
+        ("Find Next", "cmd+g", "next", State::next),
+        ("Quick Open…", "cmd+p", "search", |_, tx| { tx.focus("search", true); }),
+    ];
+    for (title, key, id, action) in commands {
+        let item = MenuItem::new(title, action).id(id).menu("File");
         app = app.menu_item(item.key_equivalent(key.parse::<Shortcut>().unwrap()));
     }
     app.run();

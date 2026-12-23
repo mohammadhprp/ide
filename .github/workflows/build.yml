@@ -1,7 +1,7 @@
 name: ide
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/v*']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -23,6 +23,9 @@ jobs:
       - run: cargo test
       - run: cargo build --release
       - run: bash scripts/package.sh
+      - name: Check release branch version
+        if: startsWith(github.ref, 'refs/heads/release/')
+        run: grep -Fx "version = \"${GITHUB_REF_NAME#release/v}\"" Cargo.toml
       - uses: actions/upload-artifact@v4
         with:
           name: ide-macOS
@@ -33,7 +36,7 @@ jobs:
             Cargo.lock
 
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release/v0.1.0')
     needs: mac
     runs-on: ubuntu-latest
     permissions:
@@ -48,4 +51,10 @@ jobs:
         run: |
           cd dist
           shasum -a 256 -c ide.zip.sha256
-          gh release create "$GITHUB_REF_NAME" ide.zip ide.zip.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+            gh release create v0.1.0 ide.zip ide.zip.sha256 --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "ide v0.1.0" \
+              --notes "First test build for Apple silicon Macs. Download ide.zip, unzip it and move ide.app to Applications. Ad hoc signed, not notarized."
+          else
+            gh release create "$GITHUB_REF_NAME" ide.zip ide.zip.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+          fi
