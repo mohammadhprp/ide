@@ -1,0 +1,19 @@
+# Contributing to Idea
+
+Keep changes focused on reading, small edits and review. For a larger feature, open an issue first with a concrete workflow and a short example.
+
+## Local development
+
+Use stable Rust on an Apple silicon Mac. Run `cargo run -- .` to browse the checkout. Before submitting, run `cargo test`, `cargo clippy --all-targets` and `cargo build --release`. Include regression tests for changed behavior. For UI changes include light and dark screenshots and verify keyboard navigation at minimum window size.
+
+- `src/main.rs` owns the session, keyboard commands and background work.
+- `src/ui.rs` builds the Rune element tree.
+- `src/workspace.rs` handles file indexing, reads, guarded saves and CSV parsing.
+- `src/tools.rs` invokes tools with argument arrays. Keep credentials in the CLI.
+- `src/update.rs` checks versions and verifies downloaded archives.
+
+Test against a disposable repository. Check quoted CSV fields, Markdown fences, an external write before Save, a missing CLI, and an empty Git diff. Remove personal data from logs and screenshots.
+
+## Releases
+
+Maintain the package version in Cargo.toml. After CI passes on main, push a matching stable tag such as `v0.1.0`. The macOS job tests and packages the app. A separate job with release permissions publishes the archive and checksum. Verify the download on a clean Mac before announcing it.

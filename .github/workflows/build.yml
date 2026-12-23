@@ -4,15 +4,47 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   mac:
     runs-on: macos-26
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - run: test "$(uname -m)" = arm64
       - run: cargo test
       - run: cargo build --release
+      - run: bash scripts/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Idea-macOS
+          if-no-files-found: error
+          path: |
+            dist/Idea.zip
+            dist/Idea.zip.sha256
+            Cargo.lock
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: mac
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Idea-macOS
+      - name: Publish tested archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          shasum -a 256 -c Idea.zip.sha256
+          gh release create "$GITHUB_REF_NAME" Idea.zip Idea.zip.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

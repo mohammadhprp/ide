@@ -152,9 +152,11 @@ impl Theme {
 
     fn content(&self, s: &State, kit: &Kit, ext: &str) -> El {
         if let Some((_, report)) = &s.report {
-            return CodeEditor::new(report).key("editor").language("diff").read_only(true)
+            let editor = CodeEditor::new(report).key("editor").language("diff").read_only(true)
                 .on_edit_opt(|s: &mut State| s.report.as_mut().map(|r| &mut r.1))
-                .build(kit).grow(1.).min_h(0.);
+                .plain().build(kit);
+            return col().key("source-scroll").grow(1.).min_h(0.)
+                .scroll(ScrollSpec { stick_bottom: false }).child(editor);
         }
         let Some(path) = &s.path else {
             return col().grow(1.).center().gap(12.)
@@ -164,11 +166,13 @@ impl Theme {
         };
         if !s.preview {
             let lang = lang_for_path(&path.to_string_lossy()).unwrap_or("text");
-            return CodeEditor::new(&s.code).key("editor").language(lang)
+            let editor = CodeEditor::new(&s.code).key("editor").language(lang)
                 .auto_indent(true).highlight_matching_brackets(true)
                 .on_edit(|s: &mut State| &mut s.code)
                 .on_change(|s: &mut State, _: &mut Tx| s.notice.clear())
-                .build(kit).grow(1.).min_h(0.);
+                .plain().build(kit);
+            return col().key("source-scroll").grow(1.).min_h(0.)
+                .scroll(ScrollSpec { stick_bottom: false }).child(editor);
         }
         let panel = col().key("preview-pane").grow(1.).min_h(0.).px(24.).py(18.);
         if ext != "csv" {
