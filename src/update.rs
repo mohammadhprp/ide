@@ -20,9 +20,14 @@ pub struct Ready {
 impl Ready {
     pub fn install(&self, reopen: Option<&Path>) -> Result<(), String> {
         let mut command = Command::new("/bin/bash");
-        command.env_remove("BASH_ENV").env_remove("ENV").env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
-            .arg("-c").arg(include_str!("../scripts/install-update.sh"))
-            .arg("ide-update").arg(std::process::id().to_string())
+        command
+            .env_remove("BASH_ENV")
+            .env_remove("ENV")
+            .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+            .arg("-c")
+            .arg(include_str!("../scripts/install-update.sh"))
+            .arg("ide-update")
+            .arg(std::process::id().to_string())
             .arg(&self.installed)
             .arg(self.staging.path())
             .current_dir(ROOT)
@@ -30,7 +35,9 @@ impl Ready {
         if let Some(path) = reopen {
             command.arg(path);
         }
-        command.spawn().map_err(|e| format!("Cannot start installer: {e}"))?;
+        command
+            .spawn()
+            .map_err(|e| format!("Cannot start installer: {e}"))?;
         // The helper owns staging from now on. Do not drop the TempDir.
         std::process::exit(0)
     }
@@ -51,14 +58,26 @@ fn installed_app(exe: &Path) -> Result<PathBuf, String> {
 }
 
 fn path_str(path: &Path) -> Result<&str, String> {
-    path.to_str().ok_or_else(|| "Unsupported path encoding".into())
+    path.to_str()
+        .ok_or_else(|| "Unsupported path encoding".into())
 }
 
 fn curl(url: &str, file: &Path) -> Result<(), String> {
-    run(Path::new(ROOT), "/usr/bin/curl", &[
-        "-q", "--proto", "=https", "-fsSL", "--max-time", "120",
-        "--output", path_str(file)?, url,
-    ])?;
+    run(
+        Path::new(ROOT),
+        "/usr/bin/curl",
+        &[
+            "-q",
+            "--proto",
+            "=https",
+            "-fsSL",
+            "--max-time",
+            "120",
+            "--output",
+            path_str(file)?,
+            url,
+        ],
+    )?;
     Ok(())
 }
 
@@ -67,8 +86,12 @@ fn latest(dir: &Path) -> Result<(Value, bool), String> {
     let file = dir.join("release.json");
     let private = curl(&format!("https://api.github.com/{endpoint}"), &file).is_err();
     let json = if private {
-        run(Path::new(ROOT), "gh", &["api", "--hostname", "github.com", &endpoint])
-            .map_err(|_| "No accessible release. Check connection or gh login.")?
+        run(
+            Path::new(ROOT),
+            "gh",
+            &["api", "--hostname", "github.com", &endpoint],
+        )
+        .map_err(|_| "No accessible release. Check connection or gh login.")?
     } else {
         fs::read_to_string(file).map_err(|e| e.to_string())?
     };
@@ -77,7 +100,10 @@ fn latest(dir: &Path) -> Result<(Value, bool), String> {
 }
 
 fn digest(data: &Value) -> Result<&str, String> {
-    data["assets"].as_array().into_iter().flatten()
+    data["assets"]
+        .as_array()
+        .into_iter()
+        .flatten()
         .find(|asset| asset["name"] == "ide.zip")
         .and_then(|asset| asset["digest"].as_str())
         .and_then(|hash| hash.strip_prefix("sha256:"))
@@ -105,9 +131,11 @@ fn validate(app: &Path, version: &Version) -> Result<(), String> {
         ("CFBundleVersion", version.as_str()),
         ("CFBundleShortVersionString", version.as_str()),
     ] {
-        let value = run(app, "/usr/bin/plutil", &[
-            "-extract", field, "raw", "-o", "-", path_str(&plist)?,
-        ])?;
+        let value = run(
+            app,
+            "/usr/bin/plutil",
+            &["-extract", field, "raw", "-o", "-", path_str(&plist)?],
+        )?;
         if value.trim() != expected {
             return Err(format!("Unexpected {field} in update"));
         }
@@ -118,7 +146,11 @@ fn validate(app: &Path, version: &Version) -> Result<(), String> {
             return Err("Incomplete update".into());
         }
     }
-    run(app, "/usr/bin/codesign", &["--verify", "--deep", "--strict", path_str(app)?])?;
+    run(
+        app,
+        "/usr/bin/codesign",
+        &["--verify", "--deep", "--strict", path_str(app)?],
+    )?;
     Ok(())
 }
 
@@ -127,30 +159,57 @@ pub fn check() -> Result<Option<Ready>, String> {
     let metadata = tempfile::tempdir().map_err(|e| e.to_string())?;
     let (release, private) = latest(metadata.path())?;
     let tag = release["tag_name"].as_str().ok_or("Missing release tag")?;
-    let Some(version) = newer(tag) else { return Ok(None) };
+    let Some(version) = newer(tag) else {
+        return Ok(None);
+    };
     let expected = digest(&release)?;
     let parent = installed.parent().ok_or("Missing app directory")?;
-    let staging = tempfile::Builder::new().prefix(".ide-update-").tempdir_in(parent)
+    let staging = tempfile::Builder::new()
+        .prefix(".ide-update-")
+        .tempdir_in(parent)
         .map_err(|_| "Move ide.app to a writable Applications folder")?;
     let dir = staging.path();
     if private {
-        run(dir, "gh", &["release", "download", tag, "--repo", "github.com/mohammadhprp/ide",
-            "--pattern", "ide.zip", "--pattern", "ide.zip.sha256"])?;
+        run(
+            dir,
+            "gh",
+            &[
+                "release",
+                "download",
+                tag,
+                "--repo",
+                "github.com/mohammadhprp/ide",
+                "--pattern",
+                "ide.zip",
+                "--pattern",
+                "ide.zip.sha256",
+            ],
+        )?;
     } else {
         for name in ["ide.zip.sha256", "ide.zip"] {
-            curl(&format!("https://github.com/{REPO}/releases/download/{tag}/{name}"), &dir.join(name))?;
+            curl(
+                &format!("https://github.com/{REPO}/releases/download/{tag}/{name}"),
+                &dir.join(name),
+            )?;
         }
     }
     verify(dir, expected)?;
-    fs::copy(installed.join("Contents/MacOS/ide-update"), dir.join("swap"))
-        .map_err(|e| e.to_string())?;
+    fs::copy(
+        installed.join("Contents/MacOS/ide-update"),
+        dir.join("swap"),
+    )
+    .map_err(|e| e.to_string())?;
     run(dir, "/usr/bin/ditto", &["-x", "-k", "ide.zip", "unpacked"])?;
     let app = dir.join("unpacked/ide.app");
     if app.is_symlink() || !app.is_dir() {
         return Err("Invalid app bundle".into());
     }
     validate(&app, &version)?;
-    Ok(Some(Ready { version, installed, staging }))
+    Ok(Some(Ready {
+        version,
+        installed,
+        staging,
+    }))
 }
 
 #[cfg(test)]
@@ -170,13 +229,16 @@ mod tests {
     fn only_replace_the_packaged_app() {
         assert!(installed_app(Path::new("/tmp/target/release/ide")).is_err());
         assert!(installed_app(Path::new("/Applications/other.app/Contents/MacOS/ide")).is_err());
-        assert_eq!(installed_app(Path::new("/Apps With Spaces/ide.app/Contents/MacOS/ide")).unwrap(),
-            Path::new("/Apps With Spaces/ide.app"));
+        assert_eq!(
+            installed_app(Path::new("/Apps With Spaces/ide.app/Contents/MacOS/ide")).unwrap(),
+            Path::new("/Apps With Spaces/ide.app")
+        );
     }
 
     #[test]
     fn require_digest_for_the_correct_asset() {
-        let mut data = json!({"assets":[{"name":"other.zip","digest":format!("sha256:{}", "a".repeat(64))}]});
+        let mut data =
+            json!({"assets":[{"name":"other.zip","digest":format!("sha256:{}", "a".repeat(64))}]});
         assert!(digest(&data).is_err());
         data["assets"][0]["name"] = json!("ide.zip");
         assert!(digest(&data).is_ok());
