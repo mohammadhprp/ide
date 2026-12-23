@@ -2,6 +2,7 @@ use crate::{FileKind, Git, Item, Panel, Section, State, Tab, Target, workspace};
 use rune::{
     Align, Color, Cx, El, Icon, ScrollSpec, TextEdit, TextStyle, Tx, col, el, row, text, text_input,
 };
+use rune::{PointerPress, PopupItem, PopupMenu};
 use rune_kit::{
     CodeEditor, Kit, Markdown, MarkdownStyle, glyphs,
     syntax::{Syntax, SyntaxTheme, lang_for_path},
@@ -479,6 +480,96 @@ fn explorer(s: &State, t: &Theme) -> El {
         .child(tree_view(s, t))
 }
 
+fn file_menu(element: El, path: &Path, directory: bool) -> El {
+    let path = path.to_owned();
+    element.on_secondary_press(move |s: &mut State, press: PointerPress, tx: &mut Tx| {
+        let open = s.tabs.iter().find(|tab| tab.path == path);
+        let preview = open.is_some_and(|tab| tab.preview);
+        let mut menu = PopupMenu::new();
+        if directory {
+            let label = if s.expanded.contains(&path) {
+                "Collapse Folder"
+            } else {
+                "Expand Folder"
+            };
+            menu =
+                menu.item(PopupItem::new("toggle", label).enabled(s.search.text.trim().is_empty()));
+        } else {
+            menu = menu.item(PopupItem::new(
+                "open",
+                if open.is_some() {
+                    "Go to Tab"
+                } else {
+                    "Open in Tab"
+                },
+            ));
+            if FileKind::for_path(&path).can_toggle_preview() {
+                menu = menu.item(PopupItem::new(
+                    "preview",
+                    if preview {
+                        "Show Source"
+                    } else {
+                        "Show Preview"
+                    },
+                ));
+            }
+        }
+        menu = menu
+            .separator()
+            .item(PopupItem::new("reveal", "Reveal in Finder"))
+            .item(PopupItem::new("path", "Copy Path"))
+            .item(
+                PopupItem::new("relative", "Copy Relative Path")
+                    .enabled(s.root.as_ref().is_some_and(|root| path.starts_with(root))),
+            )
+            .item(PopupItem::new("name", "Copy Name"));
+        if let Some(tab) = open {
+            menu = menu.separator();
+            if tab.dirty() {
+                menu = menu.item(PopupItem::new("save", "Save"));
+            }
+            menu = menu.item(PopupItem::new("close", "Close Tab"));
+        }
+        let path = path.clone();
+        tx.popup_menu(menu, press, move |s: &mut State, picked, tx| match picked {
+            Some("toggle") => s.toggle_dir(path.clone()),
+            Some("open") => s.open_file(path.clone()),
+            Some("preview") => {
+                s.open_file(path.clone());
+                if s.active_tab()
+                    .is_some_and(|tab| tab.path == path && tab.preview == preview)
+                {
+                    s.toggle_preview();
+                }
+            }
+            Some("reveal") => {
+                if let Err(error) = tx.reveal_path(&path) {
+                    s.notice = error.to_string();
+                }
+            }
+            Some("path") => tx.copy(path.to_string_lossy().into_owned()),
+            Some("relative") => tx.copy(display_path(s, &path)),
+            Some("name") => tx.copy(
+                path.file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned(),
+            ),
+            Some("close" | "save") => {
+                if let Some(index) = s.tabs.iter().position(|tab| tab.path == path) {
+                    if picked == Some("close") {
+                        s.close_tab(index);
+                    } else {
+                        s.select_tab(index);
+                        s.save();
+                    }
+                }
+            }
+            _ => {}
+        });
+    })
+}
+
 fn tree_view(s: &State, t: &Theme) -> El {
     let query = s.search.text.trim();
     let filtering = !query.is_empty();
@@ -583,7 +674,7 @@ fn tree_view(s: &State, t: &Theme) -> El {
                     t.label(&entry.file_count.to_string(), 12., 400.)
                         .color(t.muted),
                 );
-            list = list.child(row);
+            list = list.child(file_menu(row, &entry.path, true));
         } else {
             let path = entry.path.clone();
             let selected = s.active_tab().is_some_and(|tab| tab.path == entry.path);
@@ -625,7 +716,7 @@ fn tree_view(s: &State, t: &Theme) -> El {
             if dirty {
                 row = row.child(el().size(6., 6.).radius(3.).fill(t.accent));
             }
-            list = list.child(row);
+            list = list.child(file_menu(row, &entry.path, false));
         }
     }
     if entries.len() > s.limit {
@@ -743,7 +834,7 @@ fn file_tab(s: &State, t: &Theme, index: usize, tab: &Tab) -> El {
     if active {
         tab_el = tab_el.border(1., t.border);
     }
-    tab_el
+    file_menu(tab_el, &tab.path, false)
         .child(t.icon(file_glyph(&name), 13., if active { t.ink } else { t.faint }))
         .child(
             t.label(&name, 12.5, if active { 550. } else { 450. })
@@ -975,7 +1066,12 @@ fn source_control(s: &State, git: &Git, t: &Theme) -> El {
         }
         let active = matches!(&s.panel, Panel::Report(report) if report.item.target == item.target);
         let line = git_row(t, item, index, active);
-        list = list.child(line);
+        list = list.child(match &item.target {
+            Target::File { path, status, .. } if *status != 'D' => {
+                file_menu(line, &git.listing.root.join(path), false)
+            }
+            _ => line,
+        });
     }
     if items.len() > git.limit {
         list = list.child(
