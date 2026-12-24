@@ -64,6 +64,7 @@ impl State {
             self.apply_scan(scan);
             changed = true;
         }
+        self.poll_folder(clock, tx);
         if let Some(git) = &mut self.git {
             if let Some(result) = git.loading.as_ref().and_then(|r| r.try_recv().ok()) {
                 git.loading = None;

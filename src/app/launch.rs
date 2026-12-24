@@ -16,6 +16,8 @@ pub(crate) fn run() {
         fonts: FONTS,
         families: ("system-ui", "OpenMono"),
         setup: Some(|s: &mut State, wake| {
+            s.wake = Some(wake.clone());
+            s.watch_folder();
             let changed = s.image_changed.clone();
             let cache = Rc::new(rune::ImageCache::new(Arc::new(move || {
                 changed.store(true, Ordering::Relaxed);

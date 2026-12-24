@@ -7,7 +7,7 @@ use crate::{tools, workspace};
 use rune::{TextEdit, Tx};
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
 
 pub(super) struct Scan {
     documents: Vec<(PathBuf, Arc<String>, std::io::Result<String>)>,
@@ -18,6 +18,44 @@ pub(super) struct Scan {
 }
 
 impl State {
+    pub(super) fn watch_folder(&mut self) {
+        self.watcher = None;
+        self.changes = None;
+        self.refresh_at = None;
+        let (Some(root), Some(wake)) = (&self.root, &self.wake) else {
+            return;
+        };
+        let (send, receive) = mpsc::sync_channel(1);
+        match workspace::watch(root, wake.clone(), send) {
+            Ok(watcher) => {
+                self.watcher = Some(watcher);
+                self.changes = Some(receive);
+            }
+            Err(error) => eprintln!("Folder notifications unavailable: {error}"),
+        }
+    }
+
+    pub(super) fn poll_folder(&mut self, clock: f64, tx: &mut Tx) {
+        let Some(root) = &self.root else { return };
+        if self
+            .changes
+            .as_ref()
+            .is_some_and(|rx| rx.try_recv().is_ok())
+        {
+            self.refresh_at.get_or_insert(clock + 0.3);
+        } else if self.watcher.is_none() {
+            self.refresh_at.get_or_insert(clock + 10.);
+        }
+        let Some(at) = self.refresh_at else { return };
+        if clock < at {
+            tx.wake_at(at);
+        } else if self.pending.is_none() {
+            self.refresh_at = None;
+            self.start_scan(root.clone());
+            self.refresh_changes();
+        }
+    }
+
     pub(super) fn start_scan(&mut self, root: PathBuf) {
         let scan = root;
         // The shared original also identifies this revision. A save, reload, or
@@ -66,6 +104,7 @@ impl State {
             self.repo = Repo::default();
             self.limit = 150;
             self.root = Some(root.clone());
+            self.watch_folder();
         }
         self.notice.clear();
         self.start_scan(root);

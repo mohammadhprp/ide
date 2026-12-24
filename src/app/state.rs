@@ -26,6 +26,10 @@ pub(super) enum Panel {
 }
 
 pub(super) struct State {
+    pub(super) wake: Option<rune::Waker>,
+    pub(super) watcher: Option<notify::RecommendedWatcher>,
+    pub(super) changes: Option<Receiver<()>>,
+    pub(super) refresh_at: Option<f64>,
     pub(super) recovery: Option<PathBuf>,
     pub(super) recovery_check: Option<Receiver<std::io::Result<Option<PathBuf>>>>,
     pub(super) selected_match: Option<usize>,
@@ -62,6 +66,10 @@ pub(super) struct State {
 impl State {
     pub(super) fn empty() -> Self {
         Self {
+            wake: None,
+            watcher: None,
+            changes: None,
+            refresh_at: None,
             recovery: None,
             recovery_check: None,
             selected_match: None,
