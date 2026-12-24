@@ -25,7 +25,7 @@ Keep ide a lightweight native macOS code viewer and quick editor. Use lowercase 
 | File indexing, guarded saves, and CSV parsing | `src/workspace/` |
 | Git, gh, and glab commands | `src/tools/` |
 | Release checks and verified downloads | `src/update.rs` |
-| macOS bundle and release workflow | `scripts/package.sh`, `.github/workflows/build.yml` |
+| macOS bundle and local releases | `scripts/package.sh`, `scripts/release.sh` |
 
 ## Implementation
 
@@ -37,7 +37,7 @@ Keep ide a lightweight native macOS code viewer and quick editor. Use lowercase 
 
 ## Releases
 
-Publish only from a stable version tag matching Cargo.toml, such as `v0.1.1`. Never create a release branch. The tag workflow builds and attaches `ide.dmg` for installation, `ide.zip` for updates, and both SHA-256 checksums to the GitHub release.
+Publish only from a stable version tag matching Cargo.toml, such as `v0.1.1`. Never create a release branch. Run `bash scripts/release.sh <version>` on an Apple silicon Mac to build and attach `ide.dmg` for installation, `ide.zip` for updates, and both SHA-256 checksums to the GitHub release.
 
 ## Verification
 

@@ -20,9 +20,19 @@ Test against a disposable repository. Check quoted CSV fields, Markdown fences, 
 
 ## Releases
 
-Run `cargo build --release && bash scripts/package.sh` to create `dist/ide.dmg` and `dist/ide.zip` locally.
+Build releases on an Apple silicon Mac with Xcode Command Line Tools. To test and package the current checkout without creating a tag or publishing anything:
 
-Run the local checks above, push the release commit to `main`, then push a stable tag matching the version in Cargo.toml, such as `v0.2.0`. Only version tags trigger the release workflow. The macOS job tests and packages the app. A separate job with release permissions publishes the disk image, the updater archive, and their checksums. Verify the download on a clean Mac before announcing it.
+```sh
+bash scripts/release.sh --check
+```
+
+To publish, sign in with `gh auth login`, update `Cargo.toml`, `Cargo.lock`, and `CHANGELOG.md`, then commit and push to `main`. From a clean checkout with `origin` pointing to `mohammadhprp/ide`, run the command with the new version, for example:
+
+```sh
+bash scripts/release.sh 0.3.0
+```
+
+The script tests and packages ide locally, pushes the matching version tag, and uploads both archives and their checksums to a GitHub draft. It verifies all four GitHub digests before publishing. If an upload or verification fails, inspect the draft in GitHub Releases. Verify the download on a clean Mac before announcing it.
 
 ## Testing updates
 
