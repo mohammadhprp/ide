@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.0] — 2026-12-24
+
+### Projects and Git
+
+- Reopen the last folder, tabs, selections, and previews at launch. Use the project name or **File → Open Recent…** to revisit folders and files.
+- The file tree and local Git changes refresh automatically. Expand or collapse folders separately in **Working tree** and **Staged**.
+- Click the branch name in Source Control to switch local branches. Save unsaved edits first.
+- Use the arrow keys in Quick Open to select a result and press Return to open it.
+
+### Editing and recovery
+
+- Clean tabs reload when their files change on disk. If a tab has unsaved edits, compare the two versions side by side or save a separate copy with **⇧⌘S**.
+- Closing a modified tab offers Save, Don’t Save, and Cancel. On quit, ide keeps recovery copies with their original paths and offers to reveal them in Finder on relaunch.
+
+### Releases
+
+- Builds now run on an Apple silicon Mac. The local release script checks both archives and verifies GitHub’s SHA-256 digests before publishing.
+
 ## [0.2.0] — 2026-12-24
 
 ### Editing and browsing
@@ -27,6 +45,7 @@
 - Added Markdown and CSV previews, Git history and diffs, and GitHub and GitLab request review.
 - Added verified in-app updates with relaunch and rollback support.
 
+[0.3.0]: https://github.com/mohammadhprp/ide/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/mohammadhprp/ide/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/mohammadhprp/ide/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/mohammadhprp/ide/tree/v0.1.1
