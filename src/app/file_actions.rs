@@ -16,6 +16,9 @@ pub(super) struct FilePrompt {
 
 impl State {
     pub(super) fn prompt_file(&mut self, path: PathBuf, action: FileAction, tx: &mut Tx) {
+        if self.switching.is_some() {
+            return;
+        }
         if self.trashing.is_some() {
             self.notice = "Wait for the move to Trash to finish".into();
             return;

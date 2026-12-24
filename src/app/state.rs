@@ -26,6 +26,7 @@ pub(super) enum Panel {
 }
 
 pub(super) struct State {
+    pub(super) switching: Option<Receiver<Result<(), String>>>,
     pub(super) wake: Option<rune::Waker>,
     pub(super) watcher: Option<notify::RecommendedWatcher>,
     pub(super) changes: Option<Receiver<()>>,
@@ -66,6 +67,7 @@ pub(super) struct State {
 impl State {
     pub(super) fn empty() -> Self {
         Self {
+            switching: None,
             wake: None,
             watcher: None,
             changes: None,

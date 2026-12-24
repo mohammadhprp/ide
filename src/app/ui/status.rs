@@ -33,7 +33,9 @@ fn editor_info(edit: &TextEdit, language: &str) -> String {
 
 pub(super) fn status_bar(s: &State, t: &Theme) -> El {
     let mut left = row().items_center().gap(6.).min_w(0.).grow(1.);
-    let loading = if s.manual_check {
+    let loading = if s.switching.is_some() {
+        Some("Switching branches…")
+    } else if s.manual_check {
         Some("Checking for updates…")
     } else if s.pending.is_some() || s.git.as_ref().is_some_and(Git::busy) {
         Some("Loading…")

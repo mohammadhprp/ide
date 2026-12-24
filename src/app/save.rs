@@ -15,6 +15,9 @@ impl State {
     }
 
     pub(super) fn save_tab(&mut self, index: usize) -> bool {
+        if self.switching.is_some() {
+            return false;
+        }
         let tab = &mut self.tabs[index];
         if let Err(e) = workspace::save(&tab.path, &tab.original, &tab.code.text) {
             tab.conflict = true;
@@ -33,6 +36,9 @@ impl State {
     }
 
     pub(super) fn save_as(&mut self, tx: &mut Tx) {
+        if self.switching.is_some() {
+            return;
+        }
         let Some(tab) = self
             .tabs
             .get(self.active)
@@ -64,6 +70,11 @@ impl State {
     }
 
     pub(super) fn save_copy(&mut self, source: &Path, dest: &Path) -> std::io::Result<()> {
+        if self.switching.is_some() {
+            return Err(std::io::Error::other(
+                "Wait for the branch switch to finish",
+            ));
+        }
         let index = self
             .tabs
             .iter()

@@ -4,14 +4,38 @@ use super::theme::Theme;
 use crate::app::review::Git;
 use crate::app::state::{Panel, State};
 use crate::tools::{Item, Section, Target};
-use rune::{Color, El, ScrollSpec, TextStyle, Tx, col, el, row, text};
+use rune::{Color, El, PopupItem, PopupMenu, ScrollSpec, TextStyle, Tx, col, el, row, text};
 use rune_kit::glyphs;
+
+fn branch_menu(s: &mut State, tx: &mut Tx) {
+    let Some(git) = &s.git else { return };
+    let listing = &git.listing;
+    let mut menu =
+        PopupMenu::new().item(PopupItem::new("Switch Branch", "Switch Branch").enabled(false));
+    if listing.branches.is_empty() {
+        menu = menu.item(PopupItem::new("No branches", "No local branches yet").enabled(false));
+    }
+    for branch in &listing.branches {
+        let current = *branch == listing.branch;
+        menu = menu.item(
+            PopupItem::new(branch, branch)
+                .checked(current)
+                .enabled(!current && s.switching.is_none()),
+        );
+    }
+    tx.popup_menu(menu, "git-branch", |s: &mut State, picked, tx| {
+        if let Some(branch) = picked {
+            s.switch_branch(branch.to_owned(), tx);
+        }
+    });
+}
 
 pub(super) fn source_control(s: &State, git: &Git, t: &Theme) -> El {
     let section = git.section;
     let branch = &git.listing.branch;
-    let header = row()
-        .items_center()
+    let header = t
+        .button("git-branch", "Switch Branch", false)
+        .justify_start()
         .gap(6.)
         .pl(6.)
         .child(t.icon(&ICON_GIT, 16., t.muted))
@@ -20,7 +44,10 @@ pub(super) fn source_control(s: &State, git: &Git, t: &Theme) -> El {
                 .min_w(0.)
                 .shrink()
                 .help(branch.clone()),
-        );
+        )
+        .child(t.icon(&glyphs::CHEVRON_DOWN, 12., t.muted))
+        .help("Switch Branch")
+        .on_press(branch_menu);
     let mut picker = row().padding(3.).radius(9.).fill(t.surface);
     for choice in [Section::Changes, Section::History]
         .into_iter()

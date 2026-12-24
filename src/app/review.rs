@@ -91,6 +91,20 @@ impl State {
         }
     }
 
+    pub(super) fn switch_branch(&mut self, branch: String, tx: &mut Tx) {
+        let Some(git) = &self.git else { return };
+        if self.switching.is_some() || !git.listing.branches.contains(&branch) {
+            return;
+        }
+        if self.any_dirty() || self.trashing.is_some() || self.file_prompt.is_some() {
+            self.notice = "Finish file operations and save edits before switching branches".into();
+            return;
+        }
+        let root = git.listing.root.clone();
+        self.switching = Some(spawn(move || tools::switch_branch(&root, &branch)));
+        tx.wake_at(tx.clock() + 0.1);
+    }
+
     pub(super) fn toggle_git(&mut self, tx: &mut Tx) {
         self.sidebar = true;
         if self.git.take().is_none() {

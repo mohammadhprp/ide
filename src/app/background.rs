@@ -24,6 +24,7 @@ impl State {
     pub(super) fn update_action(&mut self, tx: &mut Tx) {
         if let Some(update) = &self.ready_update {
             if self.any_dirty()
+                || self.switching.is_some()
                 || self.trashing.is_some()
                 || self.pending.is_some()
                 || self.git.as_ref().is_some_and(Git::busy)
@@ -47,6 +48,25 @@ impl State {
 
     pub(super) fn poll(&mut self, clock: f64, tx: &mut Tx) -> bool {
         let mut changed = self.image_changed.swap(false, Ordering::Relaxed);
+        if let Some(result) = self.switching.as_ref().and_then(|r| r.try_recv().ok()) {
+            self.switching = None;
+            match result {
+                Ok(()) => {
+                    if matches!(self.panel, Panel::Report(_)) {
+                        self.panel = Panel::Files;
+                    }
+                    self.refresh_files(tx);
+                }
+                Err(error) => {
+                    if let Some(git) = &mut self.git {
+                        git.error = error;
+                    } else {
+                        self.append_notice(&error);
+                    }
+                }
+            }
+            changed = true;
+        }
         if self.tree_query != self.search.text {
             self.rebuild_tree();
             changed = true;
@@ -104,6 +124,7 @@ impl State {
             changed = true;
         }
         if self.pending.is_some()
+            || self.switching.is_some()
             || self.recovery_check.is_some()
             || self.updates.is_some()
             || self.git.as_ref().is_some_and(Git::busy)
