@@ -1,91 +1,6 @@
+use super::command::run;
+use super::repository::Host;
 use std::path::Path;
-use std::process::{Command, Stdio};
-
-pub fn run(root: &Path, name: &str, args: &[&str]) -> Result<String, String> {
-    let path = std::env::var("PATH").unwrap_or_default();
-    let output = Command::new(name)
-        .current_dir(root)
-        .env(
-            "PATH",
-            format!("/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:{path}"),
-        )
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .env("GIT_LITERAL_PATHSPECS", "1")
-        .env("GH_PROMPT_DISABLED", "1")
-        .env("NO_COLOR", "1")
-        .env("PAGER", "cat")
-        .stdin(Stdio::null())
-        .args(args)
-        .output()
-        .map_err(|e| format!("{name}: {e}"))?;
-    if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-    } else {
-        Err(format!(
-            "{name}: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ))
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Host {
-    GitHub,
-    GitLab,
-}
-
-impl Host {
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::GitHub => "GitHub",
-            Self::GitLab => "GitLab",
-        }
-    }
-
-    pub fn request_name(self) -> &'static str {
-        match self {
-            Self::GitHub => "PR",
-            Self::GitLab => "MR",
-        }
-    }
-
-    pub fn cli(self) -> &'static str {
-        match self {
-            Self::GitHub => "gh",
-            Self::GitLab => "glab",
-        }
-    }
-
-    pub fn request_kind(self) -> &'static str {
-        match self {
-            Self::GitHub => "pr",
-            Self::GitLab => "mr",
-        }
-    }
-
-    pub fn request_plural(self) -> &'static str {
-        match self {
-            Self::GitHub => "PRs",
-            Self::GitLab => "MRs",
-        }
-    }
-}
-
-/// Native macOS confirmation dialog. Returns `true` only when the user chooses the action button.
-pub fn confirm(message: &str) -> bool {
-    let escaped = message.replace('\\', "\\\\").replace('"', "\\\"");
-    let script = format!(
-        "display dialog \"{escaped}\" buttons {{\"Cancel\", \"Discard\"}} default button \"Cancel\" cancel button \"Cancel\""
-    );
-    run(Path::new("/"), "/usr/bin/osascript", &["-e", &script]).is_ok()
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Repo {
-    pub is_git: bool,
-    pub host: Option<Host>,
-}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Section {
@@ -117,6 +32,7 @@ pub struct Item {
 pub struct Listing {
     pub root: std::path::PathBuf,
     pub branch: String,
+    pub branches: Vec<String>,
     pub items: Vec<Item>,
 }
 
@@ -172,8 +88,22 @@ impl Section {
                 requests(host, &run(root, host.cli(), args)?)?
             }
         };
+        let branches = run(
+            root,
+            "git",
+            &[
+                "for-each-ref",
+                "--sort=refname",
+                "--format=%(refname:strip=2)",
+                "refs/heads/",
+            ],
+        )?
+        .lines()
+        .map(str::to_owned)
+        .collect();
         Ok(Listing {
             root: root.to_owned(),
+            branches,
             branch,
             items,
         })
@@ -208,7 +138,12 @@ fn changes(status: &str) -> Vec<Item> {
             });
         }
     }
-    items.sort_by_key(|item| matches!(item.target, Target::File { staged: true, .. }));
+    let staged = |item: &Item| matches!(item.target, Target::File { staged: true, .. });
+    items.sort_by(|a, b| {
+        staged(a)
+            .cmp(&staged(b))
+            .then_with(|| a.detail.cmp(&b.detail))
+    });
     items
 }
 
@@ -293,83 +228,7 @@ impl Target {
     }
 }
 
-pub fn worktree(root: &Path) -> Result<std::path::PathBuf, String> {
-    let path = run(root, "git", &["rev-parse", "--show-toplevel"])?;
-    Ok(Path::new(path.trim_end_matches('\n')).to_owned())
-}
-
-/// Recognizes GitHub and GitLab remotes from HTTPS, SSH (`git@host:owner/repo`) and `ssh://` URLs.
-pub fn parse_host(url: &str) -> Option<Host> {
-    let trimmed = url.trim().trim_end_matches('/');
-    if trimmed.is_empty() {
-        return None;
-    }
-    let rest = trimmed.split_once("://").map_or(trimmed, |(_, rest)| rest);
-    let authority = if trimmed.contains("://") {
-        rest.split('/').next().unwrap_or("")
-    } else if let Some((before_path, _)) = rest.split_once(':') {
-        before_path
-    } else {
-        rest.split('/').next().unwrap_or("")
-    };
-    let host_port = authority.rsplit('@').next().unwrap_or(authority);
-    let host = host_port
-        .split(':')
-        .next()
-        .unwrap_or(host_port)
-        .trim_end_matches('.')
-        .to_ascii_lowercase();
-    let host = host.strip_prefix("www.").unwrap_or(&host);
-    if host == "github.com" || host.ends_with(".github.com") || host.contains("github") {
-        Some(Host::GitHub)
-    } else if host == "gitlab.com" || host.ends_with(".gitlab.com") || host.contains("gitlab") {
-        Some(Host::GitLab)
-    } else {
-        None
-    }
-}
-
-fn remote_url(root: &Path) -> Option<String> {
-    if let Ok(url) = run(root, "git", &["remote", "get-url", "origin"]) {
-        let url = url.trim();
-        if !url.is_empty() {
-            return Some(url.to_owned());
-        }
-    }
-    let output = run(root, "git", &["remote", "-v"]).ok()?;
-    let mut fallback = None;
-    for line in output.lines() {
-        if !line.contains("(fetch)") {
-            continue;
-        }
-        let mut parts = line.split_whitespace();
-        let name = parts.next().unwrap_or("");
-        let url = parts.next().unwrap_or("");
-        if url.is_empty() {
-            continue;
-        }
-        if name == "origin" {
-            return Some(url.to_owned());
-        }
-        if fallback.is_none() {
-            fallback = Some(url.to_owned());
-        }
-    }
-    fallback
-}
-
-/// Detects whether `root` is inside a Git work tree and which request host its remotes use.
-pub fn detect_repo(root: &Path) -> Repo {
-    if worktree(root).is_err() {
-        return Repo::default();
-    }
-    Repo {
-        is_git: true,
-        host: remote_url(root).as_deref().and_then(parse_host),
-    }
-}
-
-pub fn review(root: &Path, host: Host, number: u64) -> Result<String, String> {
+fn review(root: &Path, host: Host, number: u64) -> Result<String, String> {
     let id = number.to_string();
     let cli = host.cli();
     let kind = host.request_kind();
@@ -381,61 +240,14 @@ pub fn review(root: &Path, host: Host, number: u64) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn detects_request_hosts_from_remote_urls() {
-        assert_eq!(
-            parse_host("https://github.com/owner/repo.git"),
-            Some(Host::GitHub)
-        );
-        assert_eq!(
-            parse_host("git@github.com:owner/repo.git"),
-            Some(Host::GitHub)
-        );
-        assert_eq!(
-            parse_host("ssh://git@github.com:22/owner/repo.git"),
-            Some(Host::GitHub)
-        );
-        assert_eq!(
-            parse_host("https://www.gitlab.com/group/project"),
-            Some(Host::GitLab)
-        );
-        assert_eq!(
-            parse_host("git@gitlab.com:group/sub/project.git"),
-            Some(Host::GitLab)
-        );
-        assert_eq!(
-            parse_host("ssh://git@gitlab.example.com/group/project.git"),
-            Some(Host::GitLab)
-        );
-        assert_eq!(parse_host("https://git.example.com/team/repo.git"), None);
-        assert_eq!(parse_host("/tmp/local-repo"), None);
-        assert_eq!(parse_host(""), None);
-    }
-
-    #[test]
-    fn maps_hosts_to_the_matching_request_view() {
-        assert_eq!(Host::GitHub.request_name(), "PR");
-        assert_eq!(Host::GitLab.request_name(), "MR");
-        assert_eq!(Section::Requests(Host::GitHub).title(), "PRs");
-        assert_eq!(Section::Requests(Host::GitLab).title(), "MRs");
-    }
-
-    #[test]
-    fn non_git_folders_have_no_repo_metadata() {
-        let dir = tempfile::tempdir().unwrap();
-        assert!(!detect_repo(dir.path()).is_git);
-        assert_eq!(detect_repo(dir.path()).host, None);
-    }
-
     #[test]
     fn changes_keep_both_versions_and_literal_filenames() {
         let rows = changes("MM src/a b.rs\0?? notes\nfile.md\0UU conflict\0");
         assert_eq!(rows.len(), 4);
-        assert_eq!(rows[0].title, "a b.rs");
-        assert_eq!(rows[1].title, "notes\nfile.md");
+        assert_eq!(rows[2].title, "a b.rs");
+        assert_eq!(rows[0].title, "notes\nfile.md");
         assert!(matches!(
-            rows[2].target,
+            rows[1].target,
             Target::File {
                 status: 'U',
                 staged: false,
@@ -443,6 +255,15 @@ mod tests {
             }
         ));
         assert!(matches!(rows[3].target, Target::File { staged: true, .. }));
+    }
+
+    #[test]
+    fn groups_changes_by_directory_within_each_version() {
+        let rows = changes("MM src/a\0 M src/nested/b\0MM src/z\0?? README\0");
+        assert_eq!(
+            rows.iter().map(|r| r.detail.as_str()).collect::<Vec<_>>(),
+            ["", "src", "src", "src/nested", "src", "src"]
+        );
     }
 
     #[test]
