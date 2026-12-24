@@ -1,4 +1,5 @@
 use super::background::spawn;
+use super::session;
 use super::state::{Panel, State};
 use super::tab::Tab;
 use crate::tools::Repo;
@@ -51,6 +52,7 @@ impl State {
     pub(super) fn accept_folder(&mut self, root: PathBuf) {
         self.file_prompt = None;
         let root = root.canonicalize().unwrap_or(root);
+        session::remember(&mut self.session.folders, &root);
         if self.root.as_ref() != Some(&root) {
             self.tabs.clear();
             self.active = 0;

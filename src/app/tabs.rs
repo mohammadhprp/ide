@@ -1,3 +1,4 @@
+use super::session;
 use super::state::{Panel, State};
 use super::tab::Tab;
 use crate::workspace::FileKind;
@@ -55,6 +56,7 @@ impl State {
             }
             self.finding = false;
             self.active = index;
+            session::remember(&mut self.session.files, &self.tabs[index].path);
             self.panel = Panel::Files;
             self.notice.clear();
         }

@@ -8,6 +8,7 @@ mod recovery;
 mod review;
 mod save;
 mod search;
+mod session;
 mod state;
 mod tab;
 mod tabs;

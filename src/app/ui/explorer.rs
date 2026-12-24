@@ -1,5 +1,6 @@
 use super::file_actions::file_menu;
 use super::icons::file_glyph;
+use super::open_recent;
 use super::paths::project_name;
 use super::theme::Theme;
 use crate::app::state::State;
@@ -7,7 +8,16 @@ use rune::{Color, El, ScrollSpec, col, el, row};
 use rune_kit::glyphs;
 
 pub(super) fn explorer(s: &State, t: &Theme) -> El {
-    let heading = t.label(&project_name(s), 19., 680.).mx(16.);
+    let heading = t
+        .button("project-recent", "Open Recent", false)
+        .mx(10.)
+        .px(6.)
+        .gap(6.)
+        .justify_start()
+        .child(t.label(&project_name(s), 19., 680.).min_w(0.).shrink())
+        .child(t.icon(&glyphs::CHEVRON_DOWN, 12., t.muted))
+        .help("Open Recent")
+        .on_press(open_recent);
     let search = row().px(10.).py(8.).child(
         t.field(&s.search, "search", "Search files", |s| &mut s.search)
             .on_input_key(State::search_key)

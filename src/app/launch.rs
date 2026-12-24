@@ -102,6 +102,7 @@ pub(crate) fn run() {
         ("Close Tab", Some("cmd+w"), "close-tab", "File", |s, _| {
             s.close_active()
         }),
+        ("Open Recent…", None, "recent", "File", ui::open_recent),
         ("Find…", Some("cmd+f"), "find", "Edit", State::show_find),
         ("Find Next", Some("cmd+g"), "next", "Edit", State::next),
         (

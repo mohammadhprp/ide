@@ -1,9 +1,9 @@
 use super::background::spawn;
 use super::file_actions::FilePrompt;
 use super::folder::Scan;
-use super::recovery;
 use super::review::{Git, Report};
 use super::tab::Tab;
+use super::{recovery, session};
 use crate::tools::Repo;
 use crate::{update, workspace};
 use rune::TextEdit;
@@ -30,6 +30,7 @@ pub(super) struct State {
     pub(super) recovery_check: Option<Receiver<std::io::Result<Option<PathBuf>>>>,
     pub(super) selected_match: Option<usize>,
     pub(super) tree_query: String,
+    pub(super) session: session::Session,
     pub(super) session_path: Option<PathBuf>,
     pub(super) file_prompt: Option<FilePrompt>,
     pub(super) trashing: Option<PathBuf>,
@@ -65,6 +66,7 @@ impl State {
             recovery_check: None,
             selected_match: None,
             tree_query: String::new(),
+            session: session::Session::default(),
             session_path: None,
             file_prompt: None,
             trashing: None,
@@ -107,16 +109,7 @@ impl State {
             .map(PathBuf::from)
             .map(|home| home.join("Library/Application Support/ide/session.json"))
             .filter(|_| !std::env::args_os().any(|a| a == "--snap" || a == "--script"));
-        if let Some(p) = explicit {
-            if p.is_file() {
-                if let Some(parent) = p.parent() {
-                    state.accept_folder(parent.to_owned());
-                }
-                state.open_file(p);
-            } else {
-                state.accept_folder(p);
-            }
-        }
+        state.restore(path.as_deref(), explicit);
         state.session_path = path;
         if let Some(dir) = state.recovery_dir() {
             state.recovery_check = Some(spawn(move || recovery::find(dir)));

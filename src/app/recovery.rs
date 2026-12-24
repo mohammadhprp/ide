@@ -64,6 +64,11 @@ impl State {
                 return rune::QuitResponse::Defer;
             }
         }
+        if let Some(path) = self.session_path.clone()
+            && let Err(error) = self.save_session(&path)
+        {
+            eprintln!("Could not save session: {error}");
+        }
         rune::QuitResponse::Quit
     }
 }

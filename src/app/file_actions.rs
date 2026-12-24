@@ -1,3 +1,4 @@
+use super::session;
 use super::state::State;
 use crate::workspace;
 use crate::workspace::FileKind;
@@ -71,6 +72,10 @@ impl State {
             ));
         }
         let dest = target.rename(name)?;
+        if self.session.files.contains(&target.path) {
+            self.session.files.retain(|p| p != &target.path);
+            session::remember(&mut self.session.files, &dest);
+        }
         if let Some(tab) = open {
             if (tab.kind == FileKind::Image) != (kind == FileKind::Image) {
                 self.close_clean_file(&target.path);
@@ -139,6 +144,7 @@ impl State {
             match result {
                 Ok(()) => {
                     s.close_clean_file(&path);
+                    s.session.files.retain(|p| p != &path);
                     s.refresh_files(tx);
                 }
                 Err(error) => s.notice = error.to_string(),
