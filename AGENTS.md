@@ -20,10 +20,10 @@ Keep ide a lightweight native macOS code viewer and quick editor. Use lowercase 
 
 | Area | File |
 | --- | --- |
-| Session, shortcuts, and background tasks | `src/main.rs` |
-| Rune interface and themes | `src/ui.rs` |
-| File indexing, guarded saves, and CSV parsing | `src/workspace.rs` |
-| Git, gh, and glab commands | `src/tools.rs` |
+| Session, shortcuts, and background tasks | `src/app/` |
+| Rune interface and themes | `src/app/ui/` |
+| File indexing, guarded saves, and CSV parsing | `src/workspace/` |
+| Git, gh, and glab commands | `src/tools/` |
 | Release checks and verified downloads | `src/update.rs` |
 | macOS bundle and release workflow | `scripts/package.sh`, `.github/workflows/build.yml` |
 

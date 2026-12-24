@@ -12,33 +12,33 @@ Open the disk image and drag **ide.app** to **Applications**. Pre-release builds
 
 - Press **⌘P** to find a file or **⌘1** to skim the project by file type.
 - Open files in tabs, preview Markdown, CSV, and images, or right-click to rename a file or move it to Trash.
-- Select the branch icon to review diffs, commits, and pull or merge requests. For remote reviews, sign in with [gh](https://cli.github.com/) or [glab](https://gitlab.com/gitlab-org/cli).
+- Select the branch icon to review changes grouped by folder. Click the branch name to switch local branches after saving edits. For remote reviews, sign in with [gh](https://cli.github.com/) or [glab](https://gitlab.com/gitlab-org/cli).
 
-<details>
-<summary>Keyboard shortcuts</summary>
+
+## Keyboard shortcuts
 
 | Shortcut | Action |
 | --- | --- |
 | ⌘O / ⇧⌘O | Open a folder / files |
-| ⌘P | Find a file by name or path |
+| ⌘P | Find a file by name or path; use ↑ / ↓ to select and Return to open |
 | ⌃⌘S | Toggle the sidebar |
 | ⌘1 | Browse by type |
 | ⌘[ / ⌘] | Skim the previous / next file |
 | ⌘Return | Keep the current file in a tab |
 | ⌃Tab / ⌃⇧Tab | Switch to the next / previous tab |
 | ⌘F / ⌘G | Find text / next match |
-| ⌘S | Save |
+| ⌘S / ⇧⌘S | Save / Save As a new file |
 | ⌘W | Close the tab or report |
 
-</details>
 
 <details>
 <summary>File support and recovery</summary>
 
 - Edit UTF-8 files up to 4 MiB. CSV previews show up to 500 rows and 40 columns.
 - Preview PNG, JPEG, GIF, WebP, BMP, ICO, and SVG images. SVG also supports source editing.
-- **File → Refresh Folder** rescans the project. ide respects Git ignore rules and skips symlinks, Git metadata, `target`, and `node_modules`.
-- Saves check for external changes. If you quit with unsaved edits, look for recovery copies in `~/Library/Application Support/ide/Recovery`.
+- ide respects Git ignore rules and skips symlinks, Git metadata, `target`, and `node_modules`.
+- Reopening a file or choosing **File → Refresh Folder** reloads clean tabs and keeps local edits. When a file changes on disk, **Compare** shows both versions side by side. **Reload** discards edits after confirmation. **Save As** moves the tab to a new file and leaves the original untouched.
+- Closing a modified tab offers Save, Don’t Save, and Cancel. Quitting with unsaved edits stores text copies and `Original paths.json` in a timestamped folder under `~/Library/Application Support/ide/Recovery`. If recovery fails, ide stays open. Use **Show in Finder** after relaunch to retrieve copies. Dismissing the notice keeps the copies on disk.
 - Git review is read-only and shows up to 80 commits and 50 open requests.
 
 </details>
